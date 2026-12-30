@@ -199,4 +199,13 @@ if(BUILD_TESTING)
         target_compile_options(cap_gps_model_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME cap_gps_model COMMAND cap_gps_model_tests)
+
+    add_executable(cap_gps_board_tests
+        tests/board_profile_test.cpp
+    )
+    target_include_directories(cap_gps_board_tests PRIVATE "${CAP_GPS_SRC_DIR}")
+    if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(cap_gps_board_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME cap_gps_board COMMAND cap_gps_board_tests)
 endif()

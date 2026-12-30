@@ -1,5 +1,6 @@
 #include "gps/gps_backend.hpp"
 
+#include "gps/board_profile.hpp"
 #include "hal/ext5v_power.hpp"
 
 #include <spdlog/spdlog.h>
@@ -22,8 +23,7 @@
 namespace cap_gps::gps {
 namespace {
 
-constexpr const char* kDefaultDevice = "/dev/ttyS0";
-constexpr int kDefaultBaud           = 115200;
+constexpr int kDefaultBaud = 115200;
 
 std::string envOrDefault(const char* name, const char* fallback)
 {
@@ -46,6 +46,24 @@ std::string basenameOf(const std::string& path)
 {
     const auto separator = path.find_last_of('/');
     return separator == std::string::npos ? path : path.substr(separator + 1);
+}
+
+std::string defaultUartDevice()
+{
+    std::string first_compatible;
+    const char* override_value = std::getenv(board_profile::kCompatibleEnv);
+    if (override_value != nullptr && override_value[0] != '\0') {
+        first_compatible = board_profile::first_compatible_entry(override_value);
+    } else {
+        first_compatible = board_profile::first_compatible_entry(readTextFile(board_profile::kCompatiblePath));
+    }
+    const bool ttyS0_present     = ::access(board_profile::kCardputerZeroUart, F_OK) == 0;
+    const bool ttyM5HUB0_present = ::access(board_profile::kCardputerQUart, F_OK) == 0;
+    const char* device =
+        board_profile::default_uart_device(first_compatible, ttyS0_present, ttyM5HUB0_present);
+    spdlog::info("GPS backend: compatible='{}', ttyS0={}, ttyM5HUB0={}, default UART={}", first_compatible,
+                 ttyS0_present, ttyM5HUB0_present, device);
+    return device;
 }
 
 bool occupiedByConsole(const std::string& device)
@@ -77,7 +95,8 @@ public:
     {
         close();
         error.clear();
-        _device = envOrDefault("CAP_GPS_UART_DEVICE", kDefaultDevice);
+        const std::string default_device = defaultUartDevice();
+        _device                          = envOrDefault("CAP_GPS_UART_DEVICE", default_device.c_str());
 
         if (occupiedByConsole(_device)) {
             error = _device + " is assigned to the serial console; disable serial login before using GPS";
@@ -185,7 +204,7 @@ public:
 
 private:
     hal::Ext5vPower _power;
-    std::string _device{kDefaultDevice};
+    std::string _device;
     int _fd = -1;
     termios _previous_termios{};
     bool _have_previous_termios = false;
