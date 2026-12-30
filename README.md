@@ -71,10 +71,25 @@ attempts when testing the error dialog and retry flow.
 
 ## Hardware
 
-The device build reads NMEA 0183 data from the Cap's ATGM336H receiver through
-`/dev/ttyS0` at 115200 baud, 8N1. It enables Cap power through the
-`ext_5v_out` LED-class interface. The GPS app does not initialize the SX1262,
-use SPI, or change the LoRa reset pin.
+The device build reads NMEA 0183 data from the Cap's ATGM336H receiver at
+115200 baud, 8N1. It enables Cap power through the `ext_5v_out` LED-class
+interface. The GPS app does not initialize the SX1262, use SPI, or change the
+LoRa reset pin.
+
+The receiver UART is selected from the kernel devicetree `compatible` property
+using the same first-entry rule as the CardputerQ launcher:
+
+| Board | First compatible string | GPS UART |
+| --- | --- | --- |
+| CardputerZero | `raspberrypi,0-compute-module` | `/dev/ttyS0` |
+| CardputerQ | `arduino,imola` | `/dev/ttyM5HUB0` (M5IO-HUB HAT UART bridge) |
+
+On CardputerQ the Cap's GPS TX/RX pins (Cap-Bus pins 1/2) land on the HAT
+UART, so `/dev/ttyM5HUB0` is the receiver; `/dev/ttyS0` does not exist there.
+`CAP_GPS_UART_DEVICE` overrides the device, and `CAP_GPS_BOARD_COMPATIBLE`
+overrides the compatible string (for tests). When the compatible property is
+missing or unrecognised, the app falls back to the UART device node that
+exists.
 
 The Debian package launches the hardware app as root through a non-interactive,
 command-specific sudo rule for members of the `gpio` group. The rule permits
